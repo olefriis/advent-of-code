@@ -1,13 +1,10 @@
 lines = File.readlines('01/input').map(&:strip)
 
-ids = lines.map { |line| line.to_i }
-occurrences = Hash.new(0)
-ids.each do |id|
-  occurrences[id] += 1
-end
+occurrences = lines.map(&:to_i).tally
+ordered_by_occurrences = occurrences.sort_by { |_, count| count }.map(&:first)
 
-part_1 = occurrences.sort_by { |_, count| -count }.first(3).map(&:first).map(&:to_i).reduce(&:*)
+part_1 = ordered_by_occurrences.last(3).reduce(&:*)
 puts "Part 1: #{part_1}"
 
-part_2 = occurrences.sort_by { |_, count| count }.first(3).map(&:first).map(&:to_i).reduce(&:*)
+part_2 = ordered_by_occurrences.first(3).reduce(&:*)
 puts "Part 2: #{part_2}"
