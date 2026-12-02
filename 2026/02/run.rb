@@ -7,13 +7,7 @@ def solve(instructions)
     current_index_in_sequence = waypoint_sequence.index(color)
     next_index_in_sequence = waypoint_sequence.index(next_color)
     distance = next_index_in_sequence - current_index_in_sequence
-    if distance == 0
-      position += waypoint_sequence.length
-    elsif distance > 0
-      position += distance
-    else
-      position += waypoint_sequence.length + distance
-    end
+    position += (distance - 1) % waypoint_sequence.length + 1
     color = next_color
   end
   position
