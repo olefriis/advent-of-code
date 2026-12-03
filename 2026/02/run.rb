@@ -18,3 +18,9 @@ puts "Part 1: #{solve(instructions)}"
 
 sorted_instructions = instructions.sort_by { |c| "rvbgyo".chars.index(c) }
 puts "Part 2: #{solve(sorted_instructions)}"
+
+# If the input contains all colors, we can calculate the result quickly:
+# As long as we stay with the same color, we can move 6 positions. Every time
+# we change color, we can move only 5 positions. This happens 5 times, since
+# we have 6 different colors and therefore change color 5 times.
+puts "Part 2, but clever: #{instructions.length * 6 - 5}"
