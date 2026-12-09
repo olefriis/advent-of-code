@@ -1,4 +1,17 @@
 lines = File.readlines('09/input').map(&:strip)
+$map = lines.map(&:chars)
+
+def calculate_cost
+  costs = { '|' => 2, '-' => 3, 'F' => 5, '7' => 7, 'L' => 11, 'J' => 13 }
+  result = 0
+  0.upto($map.length - 1) do |y|
+    0.upto($map.first.length - 1) do |x|
+      c = $map[y][x]
+      result += (costs[c] || 0) * (1 + y + x * 1000)
+    end
+  end
+  result
+end
 
 Connections = Struct.new(:left, :right, :up, :down)
 
@@ -14,19 +27,6 @@ $components_to_possible_connections = {
 }
 $components_to_necessary_connections = $components_to_possible_connections.clone
 $components_to_necessary_connections['.'] = Connections.new(false, false, false, false)
-
-$connections_to_components = {
-  Connections.new(false, false, false, false) => '#',
-  Connections.new(true, true, true, true) => '.',
-  Connections.new(false, false, true, true) => '|',
-  Connections.new(true, true, false, false) => '-',
-  Connections.new(false, true, false, true) => 'F',
-  Connections.new(true, false, false, true) => '7',
-  Connections.new(false, true, true, false) => 'L',
-  Connections.new(true, false, true, false) => 'J',
-}
-
-$map = lines.map(&:chars)
 
 def right_connection(connecton_type, x, y) = x < $map.first.length - 1 && connecton_type[$map[y][x+1]].left
 def left_connection(connecton_type, x, y) = x > 0 && connecton_type[$map[y][x-1]].right
@@ -51,7 +51,7 @@ def matches?(component, possible_connections)
   true
 end
 
-def possible_items(x, y, debug: false)
+def possible_items(x, y)
   necessary_connections = Connections.new(
     necessary_left_connection(x, y),
     necessary_right_connection(x, y),
@@ -65,7 +65,6 @@ def possible_items(x, y, debug: false)
     result << component if matches?(connection, necessary_connections)
   end
   raise "More than one necessary connection: #result" if result.count > 1
-  puts "Necessary connections: #{result}" if debug
   return result if result.count == 1
 
   possible_connections = Connections.new(
@@ -79,14 +78,7 @@ def possible_items(x, y, debug: false)
     next if component == '.' # Ugh!
     result << component if matches?(connection, possible_connections)
   end
-  puts "Possible connections: #{result} - #{possible_connections}" if debug
   result
-end
-
-def print_map
-  0.upto($map.length-1) do |y|
-    puts $map[y].join
-  end
 end
 
 changed = true
@@ -103,32 +95,7 @@ while changed
   end
 end
 
-part_1 = 0
-def calculate_cost
-  costs = { '|' => 2, '-' => 3, 'F' => 5, '7' => 7, 'L' => 11, 'J' => 13 }
-  result = 0
-  0.upto($map.length - 1) do |y|
-    0.upto($map.first.length - 1) do |x|
-      c = $map[y][x]
-      result += (costs[c] || 0) * (1 + y + x * 1000)
-    end
-  end
-  result
-end
-
 puts "Part 1: #{calculate_cost}"
-
-def check_solution
-  0.upto($map.length-1) do |y|
-    0.upto($map.first.length-1) do |x|
-      return false if $map[y][x] == '.'
-    end
-  end
-
-  #print_map
-  puts "Part 2: #{calculate_cost}"
-  exit
-end
 
 def other_end_of_path(x, y, from_x, from_y)
   while (component = $map[y][x]) != '.' do
@@ -140,7 +107,7 @@ def other_end_of_path(x, y, from_x, from_y)
     next_positions << [x  , y-1] if connections.up
     next_positions << [x  , y+1] if connections.down
     raise "Not possible: No end points to where we came from" unless next_positions.include?([from_x, from_y])
-    raise "More than two next positions" if next_positions.length != 2
+    raise "More of less than two next positions" if next_positions.length != 2
 
     next_position = (next_positions - [[from_x, from_y]]).first
     from_x, from_y = x, y
