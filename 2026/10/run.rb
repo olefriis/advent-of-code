@@ -36,6 +36,7 @@ def robot_positions(map)
   robots
 end
 
+# Breadth-first solution for a single robot
 def solve_robot(map, x, y)
   return 0 if map[y][x] == 'S'
   visited = Set.new([[x, y]])
@@ -62,66 +63,45 @@ def solve_robot(map, x, y)
   raise "No solution for #{x}, #{y}"
 end
 
+# Moves from position in the direction unless it's blocked
 def move(position, direction, map)
   new_position = [position[0] + direction[0], position[1] + direction[1]]
-  return position if map[new_position[1]][new_position[0]] == '#'
-  new_position
-end
-
-def distance(cache, map, position)
-  cached = cache[position]
-  return cached if cached
-  d = solve_robot(map, position[0], position[1])
-  cache[position] = d
-  d
-end
-
-def serialize(points)
-  result = ""
-  points.each do |pair|
-    result << pair[0].chr
-    result << pair[1].chr
+  if map[new_position[1]][new_position[0]] == '#'
+    position
+  else
+    new_position
   end
-  result
 end
 
-def deserialize(string)
-  result = []
-  (string.length / 2).times do |i|
-    result << [string[i*2].ord, string[i*2+1].ord]
-  end
-  result
-end
-
+# A* priority: The moves so far plus the maximum robot distance to its shelter
 def priority(robots, map, distance_cache, moves_so_far)
-  robots.map { distance(distance_cache, map, _1) }.max + moves_so_far
+  robots.map do |robot|
+    distance_cache[robot] ||= solve_robot(map, robot[0], robot[1])
+  end.max + moves_so_far
 end
 
+# A* algorithm for solving the distance for all the robots at the same time
 def solve_2(map)
   robots = robot_positions(map)
-
   queue = PriorityQueue.new
-  initial = serialize(robots)
   distance_cache = {}
-  number_of_instructions = {
-    initial => 0
-  }
-  queue.push([initial, 0], priority(robots, map, distance_cache, 0))
+  number_of_instructions = { robots => 0 }
+  queue.push(robots, priority(robots, map, distance_cache, 0))
+
   until queue.empty?
-    old_serialized_robot_positions, moves = queue.pop
-    old_number_of_instructions = number_of_instructions[old_serialized_robot_positions]
-    old_robot_positions = deserialize(old_serialized_robot_positions)
+    old_robot_positions = queue.pop
+    old_number_of_instructions = number_of_instructions[old_robot_positions]
     return old_number_of_instructions if old_robot_positions.all? { map[_1[1]][_1[0]] == 'S' }
 
     new_number_of_instructions = old_number_of_instructions + 1
 
-    [[-1, 0], [1, 0], [0, -1], [0, 1]].each do |diff|
-      robot_positions = old_robot_positions.map { move(_1, diff, map) }
-      serialized_robot_positions = serialize(robot_positions)
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].each do |direction|
+      robot_positions = old_robot_positions.map { move(_1, direction, map) }
 
-      next if new_number_of_instructions >= number_of_instructions.fetch(serialized_robot_positions, Float::INFINITY)
-      number_of_instructions[serialized_robot_positions] = new_number_of_instructions
-      queue.push([serialized_robot_positions, new_number_of_instructions], priority(robot_positions, map, distance_cache, new_number_of_instructions))
+      if new_number_of_instructions < number_of_instructions.fetch(robot_positions, Float::INFINITY)
+        number_of_instructions[robot_positions] = new_number_of_instructions
+        queue.push(robot_positions, priority(robot_positions, map, distance_cache, new_number_of_instructions))
+      end
     end
   end
 
