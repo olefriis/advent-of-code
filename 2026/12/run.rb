@@ -59,9 +59,7 @@ class MinHeap
   end
 end
 
-rooms = {}
-chunks = []
-current_chunk = []
+chunks, current_chunk = [], []
 lines.each do |line|
   if line.empty?
     chunks << current_chunk unless current_chunk.empty?
@@ -72,29 +70,27 @@ lines.each do |line|
 end
 chunks << current_chunk
 
-0.upto(chunks.length / 3 - 1) do |i|
-  name, recursive, mundane = chunks[i*3], chunks[i*3 + 1], chunks[i*3 + 2]
+rooms = chunks.each_slice(3).map do |name, recursive, mundane|
   raise "Invalid name: #{name}" unless name[0] =~ /Room "(.*)":/
-  rooms[$1] = [recursive, mundane]
-end
+  [$1, [recursive, mundane]]
+end.to_h
 
 def shortest_edge_connections(connections, edge_length)
   result = {}
 
-  connections.keys.each do |start|
-    next unless start[0] == 0 || start[0] == edge_length - 1 || start[1] == 0 || start[1] == edge_length - 1
-
-    heap = MinHeap.new
-    distances = { start => 0 }
+  edge_nodes = connections.keys.select { ([_1[0], _1[1]] & [0, edge_length - 1]).any? }
+  edge_nodes.each do |start|
+    heap, distances = MinHeap.new, { start => 0 }
     heap.push([0, start])
 
     until heap.empty?
       priority, position = heap.pop
+      next unless connections[position]
       distance = distances[position]
 
       raise "Mismatch between priority and distance" if priority != distance # Can this happen?
 
-      (connections[position] || []).each do |new_position, additional_distance|
+      connections[position].each do |new_position, additional_distance|
         new_distance = distance + additional_distance
 
         if new_distance < distances.fetch(new_position, Float::INFINITY)
@@ -105,8 +101,8 @@ def shortest_edge_connections(connections, edge_length)
     end
 
     distances.each do |target, distance|
-      next unless target[0] == 0 || target[0] == edge_length - 1 || target[1] == 0 || target[1] == edge_length - 1
       next if target == start
+      next if ([target[0], target[1]] & [0, edge_length - 1]).empty?
 
       result[start] ||= []
       result[start] << [target, distance]
@@ -116,47 +112,44 @@ def shortest_edge_connections(connections, edge_length)
   result
 end
 
-connections_on_levels = []
-connections_on_levels[0] = {}
+base_tile_width = rooms['T'].first.length
+connections_on_previous_level = {}
 # First, feed in the shortest edge paths for the mundane cases
 rooms.each do |name, content|
   mundane = content.last
   connections = {}
-  0.upto(mundane.length - 1) do |y|
-    0.upto(mundane.first.length - 1) do |x|
+  base_tile_width.times do |y|
+    base_tile_width.times do |x|
       position = [x, y]
       next if mundane[y][x] == '#'
       c = []
       c << [[x-1, y], 1] if x > 0 && mundane[y][x-1] == '.'
-      c << [[x+1, y], 1] if x < mundane.first.length - 1 && mundane[y][x+1] == '.'
+      c << [[x+1, y], 1] if x < base_tile_width - 1 && mundane[y][x+1] == '.'
       c << [[x, y-1], 1] if y > 0 && mundane[y-1][x] == '.'
-      c << [[x, y+1], 1] if y < mundane.length - 1 && mundane[y+1][x] == '.'
-      connections[position] = c unless c.empty?
+      c << [[x, y+1], 1] if y < base_tile_width - 1 && mundane[y+1][x] == '.'
+      connections[position] = c
     end
   end
 
-  connections_on_levels[0][name] = shortest_edge_connections(connections, mundane.length)
+  connections_on_previous_level[name] = shortest_edge_connections(connections, mundane.length)
 end
 
-base_tile_width = rooms['T'].first.length
-current_tile_width = base_tile_width
 
 # Then handle the recursive cases, from the lowest level to the highest
-1.upto(9) do |level|
-  connections_on_levels[level] = {}
+current_tile_width = base_tile_width
+9.times do
+  connections_on_next_level = {}
 
   rooms.each do |name, content|
     recursive = content.first
-
     connections = {}
 
     # Create connections based on the tiles in this recursive room, offset correctly
-    0.upto(recursive.length - 1) do |y|
-      0.upto(recursive.length - 1) do |x|
+    base_tile_width.times do |y|
+      base_tile_width.times do |x|
         offset_x, offset_y = x * current_tile_width, y * current_tile_width
         tile_name = recursive[y][x]
-        offset_tile_connections = {}
-        connections_on_levels[level - 1][tile_name].each do |from, targets_and_distances|
+        connections_on_previous_level[tile_name].each do |from, targets_and_distances|
           offset_from = [from[0] + offset_x, from[1] + offset_y]
           connections[offset_from] = targets_and_distances.map do |target, distance|
             [[target[0] + offset_x, target[1] + offset_y], distance]
@@ -167,31 +160,20 @@ current_tile_width = base_tile_width
 
     # Add connections to neighboring tiles
     connections.keys.dup.each do |position|
-      if position[0] > 0 && position[0] % current_tile_width == 0
-        # A leftmost position in a tile
-        connections[position] << [[position[0] - 1, position[1]], 1]
-      end
-      if position[0] < recursive.length * current_tile_width - 1 && position[0] % current_tile_width == current_tile_width - 1
-        # A rightmost position in a tile
-        connections[position] << [[position[0] + 1, position[1]], 1]
-      end
-      if position[1] > 0 && position[1] % current_tile_width == 0
-        # A top position in a tile
-        connections[position] << [[position[0], position[1] - 1], 1]
-      end
-      if position[1] < recursive.length * current_tile_width - 1 && position[1] % current_tile_width == current_tile_width - 1
-        # A bottom position in a tile
-        connections[position] << [[position[0], position[1] + 1], 1]
-      end
+      connections[position] << [[position[0] - 1, position[1]], 1] if position[0] > 0 && position[0] % current_tile_width == 0
+      connections[position] << [[position[0] + 1, position[1]], 1] if position[0] < recursive.length * current_tile_width - 1 && position[0] % current_tile_width == current_tile_width - 1
+      connections[position] << [[position[0], position[1] - 1], 1] if position[1] > 0 && position[1] % current_tile_width == 0
+      connections[position] << [[position[0], position[1] + 1], 1] if position[1] < recursive.length * current_tile_width - 1 && position[1] % current_tile_width == current_tile_width - 1
     end
 
-    connections_on_levels[level][name] = shortest_edge_connections(connections, current_tile_width * base_tile_width)
+    connections_on_next_level[name] = shortest_edge_connections(connections, current_tile_width * base_tile_width)
   end
 
+  connections_on_previous_level = connections_on_next_level
   current_tile_width *= base_tile_width
 end
 
-part_1 = connections_on_levels[9]['T'].flat_map do |start, targets_and_distances|
+part_1 = connections_on_previous_level['T'].flat_map do |start, targets_and_distances|
   targets_and_distances.flat_map do |target, distance|
     if start[0] == 0 && target[0] == current_tile_width - 1
       [distance]
