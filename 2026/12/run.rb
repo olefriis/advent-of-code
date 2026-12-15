@@ -1,4 +1,4 @@
-lines = File.readlines('12/input').map(&:strip)
+input = File.read('12/input')
 
 # Ruby doesn't have a MinHeap in the standard library...
 class MinHeap
@@ -59,20 +59,10 @@ class MinHeap
   end
 end
 
-chunks, current_chunk = [], []
-lines.each do |line|
-  if line.empty?
-    chunks << current_chunk unless current_chunk.empty?
-    current_chunk = []
-  else
-    current_chunk << line
-  end
-end
-chunks << current_chunk
-
-rooms = chunks.each_slice(3).map do |name, recursive, mundane|
-  raise "Invalid name: #{name}" unless name[0] =~ /Room "(.*)":/
-  [$1, [recursive, mundane]]
+rooms = input.split("\n\n\n").map do |chunk|
+  name_section, recursive_section, mundane_section = chunk.split("\n\n")
+  raise "Invalid name: #{name_section}" unless name_section =~ /Room "(.*)":/
+  [$1, [recursive_section.lines, mundane_section.lines]]
 end.to_h
 
 def shortest_edge_connections(connections, edge_length)
